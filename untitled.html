@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farm Tracker Pro</title>
+
+<style>
+body { margin:0; font-family:Arial; background:#eef2f7; }
+
+header {
+  background:#1b5e20;
+  color:white;
+  padding:14px;
+  text-align:center;
+  font-size:18px;
+  font-weight:bold;
+}
+
+.controls {
+  position:sticky;
+  top:0;
+  background:white;
+  padding:10px;
+  text-align:center;
+  border-bottom:2px solid #ccc;
+}
+
+input, select, button {
+  padding:10px;
+  margin:5px;
+  border-radius:8px;
+}
+
+.dashboard {
+  display:flex;
+  justify-content:space-around;
+  padding:10px;
+}
+
+.card {
+  background:white;
+  padding:10px;
+  border-radius:10px;
+  font-weight:bold;
+}
+
+.grid { overflow:auto; }
+
+table { border-collapse:collapse; margin:auto; }
+
+td {
+  width:50px;
+  height:50px;
+  border:1px solid #999;
+  text-align:center;
+  font-size:10px;
+}
+
+/* labels */
+.label { background:#333; color:white; }
+
+/* crop colors */
+.areca { background:#d0e8ff; }
+.banana { background:#ffe0b2; }
+
+/* status colors */
+.good { background:#00e676 !important; }
+.fruiting { background:#00c853 !important; color:white; }
+.dead, .diseased { background:#ff1744 !important; color:white; }
+.attention { background:#ffd600 !important; }
+
+/* highlight */
+.highlight { outline:3px solid black; }
+
+</style>
+</head>
+
+<body>
+
+<header>🌴🍌 Farm Tracker Pro</header>
+
+<div class="controls">
+
+<input type="text" id="search" placeholder="Search A100 or B200">
+<button onclick="search()">Find</button>
+
+<br>
+
+<select id="status">
+<option value="good">Good</option>
+<option value="fruiting">Fruiting</option>
+<option value="diseased">Diseased</option>
+<option value="dead">Dead</option>
+<option value="attention">Attention</option>
+<option value="clear">Clear</option>
+</select>
+
+<button onclick="resetAll()">Reset All</button>
+
+</div>
+
+<div class="dashboard">
+<div class="card">Good: <span id="good">0</span></div>
+<div class="card">Fruiting: <span id="fruiting">0</span></div>
+<div class="card">Dead: <span id="dead">0</span></div>
+<div class="card">Attention: <span id="attention">0</span></div>
+</div>
+
+<div class="grid">
+<table id="grid"></table>
+</div>
+
+<script>
+let rows=100, cols=19;
+let grid=document.getElementById("grid");
+
+let data=JSON.parse(localStorage.getItem("farmData"))||{};
+let map={};
+
+let statusSelect = document.getElementById("status");
+
+// counters
+let aCount=0, bCount=0;
+
+// temp storage
+let ids=[];
+for(let r=1;r<=rows;r++){ ids[r]=[]; }
+
+// COLUMN-wise numbering
+for(let c=1;c<=cols;c++){
+ for(let r=1;r<=rows;r++){
+  let isAreca=(r%2===1);
+
+  if(isAreca){
+    aCount++;
+    ids[r][c]="A"+aCount;
+  } else {
+    bCount++;
+    ids[r][c]="B"+bCount;
+  }
+ }
+}
+
+// render
+for(let r=1;r<=rows;r++){
+ let tr=document.createElement("tr");
+
+ let label=document.createElement("td");
+ label.innerText=(r%2===1)?"Areca":"Banana";
+ label.className="label";
+ tr.appendChild(label);
+
+ for(let c=1;c<=cols;c++){
+  let td=document.createElement("td");
+  let key="R"+r+"C"+c;
+  let id=ids[r][c];
+
+  td.innerHTML=id;
+  map[id]=td;
+
+  td.classList.add(r%2===1?"areca":"banana");
+
+  // load saved
+  if(data[key]){
+    td.classList.add(data[key].status);
+
+    if(data[key].date){
+      td.innerHTML=id+"<br>"+data[key].date;
+    }
+  }
+
+  td.onclick=function(){
+    let s=statusSelect.value;
+    let today=new Date().toLocaleDateString();
+
+    if(s==="clear"){
+      delete data[key];
+    } else {
+      if(!data[key]) data[key]={};
+      data[key].status=s;
+
+      // ✅ auto date for fruiting (only first time)
+      if(s==="fruiting" && !data[key].date){
+        data[key].date=today;
+      }
+    }
+
+    // reset classes
+    td.className="";
+    td.classList.add(r%2===1?"areca":"banana");
+
+    if(data[key]){
+      td.classList.add(data[key].status);
+      td.innerHTML=id + (data[key].date ? "<br>"+data[key].date : "");
+    } else {
+      td.innerHTML=id;
+    }
+
+    localStorage.setItem("farmData",JSON.stringify(data));
+    updateDashboard();
+  };
+
+  tr.appendChild(td);
+ }
+
+ grid.appendChild(tr);
+}
+
+// dashboard
+function updateDashboard(){
+ let c={good:0,fruiting:0,dead:0,attention:0};
+
+ for(let k in data){
+  let s=data[k].status;
+  if(c[s]!=undefined) c[s]++;
+ }
+
+ good.innerText=c.good;
+ fruiting.innerText=c.fruiting;
+ dead.innerText=c.dead;
+ attention.innerText=c.attention;
+}
+
+// search
+function search(){
+ let v=document.getElementById("search").value.toUpperCase();
+
+ document.querySelectorAll("td").forEach(x=>{
+  x.classList.remove("highlight");
+ });
+
+ if(map[v]){
+  map[v].classList.add("highlight");
+  map[v].scrollIntoView({behavior:"smooth",block:"center"});
+ }
+}
+
+// reset
+function resetAll(){
+ if(confirm("Clear all data?")){
+  localStorage.clear();
+  location.reload();
+ }
+}
+
+updateDashboard();
+</script>
+
+</body>
+</html>
